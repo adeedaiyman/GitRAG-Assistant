@@ -1,0 +1,81 @@
+# Python Environment Issues
+
+## Problem
+ModuleNotFoundError
+
+## Cause
+Required package is not installed.
+
+## Solution
+Run:
+
+```bash
+pip install -r requirements.txt
+```
+
+---
+
+# Git Issues
+
+## Problem
+fatal: remote origin already exists
+
+## Cause
+Git remote already configured.
+
+## Solution
+
+```bash
+git remote remove origin
+git remote add origin <repo_url>
+```
+
+---
+
+# Ollama Issues
+
+## Problem
+Connection refused at localhost:11434
+
+## Cause
+Ollama server is not running.
+
+## Solution
+
+```bash
+ollama run phi3:mini
+```
+
+---
+
+# Streamlit Issues
+
+## Problem
+Streamlit app crashes on startup
+
+## Cause
+Modules execute during import.
+
+## Solution
+Wrap test code inside:
+
+```python
+if __name__ == "__main__":
+```
+
+---
+
+# FAISS Issues
+
+## Problem
+chunks.pkl not found
+
+## Cause
+Repository not indexed.
+
+## Solution
+Click:
+Clone & Index Repository
+before asking questions.
+
+---

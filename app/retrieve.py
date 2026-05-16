@@ -5,11 +5,17 @@ import faiss
 import pickle
 import numpy as np
 import os
+import streamlit as st
 
 
-model = SentenceTransformer(
-    "BAAI/bge-small-en-v1.5"
-)
+@st.cache_resource
+def load_embedding_model():
+
+    return SentenceTransformer(
+        "BAAI/bge-small-en-v1.5"
+    )
+
+model = load_embedding_model()
 
 
 def retrieve(query, top_k=5):

@@ -1,204 +1,431 @@
 import streamlit as st
+
 from repo_analyzer import analyze_repository
 
 from github_loader import clone_repo
-from ingest import load_code_files
+
+from ingest import (
+    load_code_files,
+    load_knowledge_base
+)
+
 from smart_chunking import smart_chunk_documents
+
 from embed import create_embeddings
 
 from hybrid import hybrid_search
-from rerank import rerank
+
 from llm import generate_answer
 
 
-st.title("Codebase RAG Assistant")
-
-
-# ===== SESSION STATE =====
-if "indexed" not in st.session_state:
-    st.session_state.indexed = False
-
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = []
-
-
-# ===== REPO INPUT =====
-repo_url = st.text_input(
-    "Enter GitHub Repository URL"
+# =========================================================
+# PAGE CONFIG
+# =========================================================
+st.set_page_config(
+    page_title="GitRAG Assistant",
+    page_icon="🤖",
+    layout="wide"
 )
 
 
-# ===== INDEX BUTTON =====
-if st.button("Clone & Index Repository"):
+# =========================================================
+# SESSION STATE
+# =========================================================
+if "indexed" not in st.session_state:
+    st.session_state.indexed = False
 
-    try:
+if "docs_count" not in st.session_state:
+    st.session_state.docs_count = 0
 
-        # ===== RESET CHAT HISTORY =====
-        st.session_state.chat_history = []
+if "chunks_count" not in st.session_state:
+    st.session_state.chunks_count = 0
 
-        # ===== CLONE =====
-        with st.spinner("Cloning repository..."):
 
-            repo_path = clone_repo(repo_url)
+# =========================================================
+# CUSTOM CSS
+# =========================================================
+st.markdown(
+    """
+    <style>
 
-        # ===== LOAD FILES =====
-        with st.spinner("Loading files..."):
+    .stApp {
+        background-color: #f5f7fb;
+    }
 
-            docs = load_code_files(repo_path)
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 1200px;
+    }
 
-            st.write(f"Documents loaded: {len(docs)}")
+    .title {
+        font-size: 64px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 8px;
+    }
 
-        # ===== REPOSITORY ANALYSIS =====
-        repo_summary = analyze_repository(docs)
+    .subtitle {
+        font-size: 20px;
+        color: #64748b;
+        margin-bottom: 35px;
+    }
 
-        # ===== SMART CHUNKING =====
-        with st.spinner("Chunking code..."):
+    .custom-card {
 
-            chunks = smart_chunk_documents(docs)
+        background: rgba(255,255,255,0.8);
 
-            # Insert repository summary at top priority
-            chunks.insert(0, repo_summary)
+        backdrop-filter: blur(10px);
 
-            st.write(f"Chunks created: {len(chunks)}")
+        border: 1px solid rgba(255,255,255,0.2);
 
-        if len(chunks) == 0:
+        padding: 28px;
 
-            st.error("No chunks created.")
+        border-radius: 22px;
 
-        else:
+        box-shadow:
+            0 8px 32px rgba(15,23,42,0.08);
 
-            # ===== CREATE EMBEDDINGS =====
-            with st.spinner("Creating embeddings..."):
+        margin-bottom: 24px;
+    }
+
+    .answer-box {
+
+        background: white;
+
+        padding: 20px;
+
+        border-radius: 22px;
+
+        border-left: 6px solid #2563eb;
+
+        box-shadow:
+            0 8px 32px rgba(15,23,42,0.08);
+
+        margin-top: 25px;
+    }
+
+    .stButton > button {
+
+        width: 100%;
+
+        background: linear-gradient(
+            135deg,
+            #2563eb,
+            #7c3aed
+        );
+
+        color: white;
+
+        border: none;
+
+        border-radius: 14px;
+
+        padding: 14px 24px;
+
+        font-size: 17px;
+
+        font-weight: 600;
+
+        transition: 0.3s ease;
+    }
+
+    .stButton > button:hover {
+
+        transform: translateY(-2px);
+
+        box-shadow:
+            0 8px 20px rgba(37,99,235,0.25);
+    }
+
+    .stTextInput input {
+
+        background: white;
+
+        border-radius: 14px;
+
+        border: 1px solid #dbe4f0;
+
+        padding: 14px;
+
+        font-size: 16px;
+    }
+
+    h1, h2, h3 {
+        color: #0f172a;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# =========================================================
+# HEADER
+# =========================================================
+st.markdown(
+    """
+    <div class='title'>
+        🤖 GitRAG Assistant
+    </div>
+
+    <div class='subtitle'>
+        AI-powered GitHub Repository Understanding & Troubleshooting Assistant
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# =========================================================
+# LAYOUT
+# =========================================================
+left_col, right_col = st.columns([3, 1])
+
+
+# =========================================================
+# LEFT SECTION
+# =========================================================
+with left_col:
+
+    # =====================================================
+    # REPOSITORY SECTION
+    # =====================================================
+    st.markdown(
+        "<div class='custom-card'>",
+        unsafe_allow_html=True
+    )
+
+    st.subheader("🔗 Step 1: Add Repository")
+
+    repo_url = st.text_input(
+        "Paste GitHub Repository URL"
+    )
+
+    index_button = st.button(
+        "🚀 Clone & Index Repository"
+    )
+
+    if index_button:
+
+        try:
+
+            # ===== CLONE =====
+            with st.spinner(
+                "Cloning repository..."
+            ):
+
+                repo_path = clone_repo(
+                    repo_url
+                )
+
+            # ===== LOAD FILES =====
+            with st.spinner(
+                "Loading repository files..."
+            ):
+
+                repo_docs = load_code_files(
+                    repo_path
+                )
+
+                kb_docs = load_knowledge_base()
+
+                docs = repo_docs + kb_docs
+
+            # ===== ANALYZE =====
+            with st.spinner(
+                "Analyzing repository..."
+            ):
+
+                repo_summary = analyze_repository(
+                    docs
+                )
+
+                chunks = smart_chunk_documents(
+                    docs
+                )
+
+                chunks.insert(
+                    0,
+                    repo_summary
+                )
+
+            # ===== EMBEDDINGS =====
+            with st.spinner(
+                "Creating embeddings..."
+            ):
 
                 create_embeddings(chunks)
 
+            # ===== SESSION STATE =====
             st.session_state.indexed = True
 
-            st.success(
-                "Repository indexed successfully!"
+            st.session_state.docs_count = len(
+                docs
             )
 
-    except Exception as e:
+            st.session_state.chunks_count = len(
+                chunks
+            )
 
-        st.error(f"Indexing Error: {e}")
+            st.success(
+                "✅ Repository indexed successfully!"
+            )
 
+        except Exception as e:
 
-# ===== QUESTION INPUT =====
-if st.session_state.indexed:
+            st.error(
+                f"❌ Indexing Error: {e}"
+            )
 
-    query = st.text_input(
-        "Ask a question about the repository"
+    st.markdown(
+        "</div>",
+        unsafe_allow_html=True
     )
 
-else:
+    # =====================================================
+    # QUESTION ANSWERING
+    # =====================================================
+    if st.session_state.indexed:
 
-    st.info(
-        "Please clone & index a repository first."
-    )
-
-    query = None
-
-
-# ===== QA =====
-if st.button("Ask Question"):
-
-    if not st.session_state.indexed:
-
-        st.warning(
-            "Please index a repository first."
+        st.markdown(
+            "<div class='custom-card'>",
+            unsafe_allow_html=True
         )
 
-    elif not query:
+        st.subheader("💬 Step 2: Ask Questions")
 
-        st.warning(
-            "Please enter a question."
+        query = st.text_input(
+            "Ask anything about the repository"
+        )
+
+        ask_button = st.button(
+            "🧠 Ask Question"
+        )
+
+        if ask_button and query:
+
+            try:
+
+                # ===== RETRIEVAL =====
+                with st.spinner(
+                    "Retrieving repository context..."
+                ):
+
+                    results = hybrid_search(
+                        query,
+                        top_k=3
+                    )
+
+                    context = "\n\n".join(
+                        [
+                            r["content"][:1200]
+                            for r in results[:3]
+                        ]
+                    )
+
+                # ===== GENERATION =====
+                with st.spinner(
+                    "Generating answer..."
+                ):
+
+                    answer = generate_answer(
+                        query,
+                        context
+                    )
+
+                # ===== ANSWER CARD =====
+                st.markdown(
+                    """
+                    <div class='answer-box'>
+                    <h2>📌 Answer</h2>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+                # ===== CLEAN MARKDOWN RENDER =====
+                st.markdown(answer)
+
+            except Exception as e:
+
+                st.error(
+                    f"❌ QA Error: {e}"
+                )
+
+        st.markdown(
+            "</div>",
+            unsafe_allow_html=True
         )
 
     else:
 
-        try:
-
-            # ===== BUILD CONVERSATION CONTEXT =====
-            conversation_context = ""
-
-            for chat in st.session_state.chat_history[-3:]:
-
-                conversation_context += (
-                    f"User: {chat['question']}\n"
-                    f"Assistant: {chat['answer']}\n\n"
-                )
-
-            enhanced_query = f"""
-Conversation History:
-{conversation_context}
-
-Current Question:
-{query}
-"""
-
-            # ===== RETRIEVAL =====
-            with st.spinner(
-                "Retrieving relevant code..."
-            ):
-
-                results = hybrid_search(
-                    enhanced_query,
-                    top_k=10
-                )
-
-                reranked_results = rerank(
-                    enhanced_query,
-                    results
-                )
-
-                context = "\n\n".join(
-                    [
-                        r["content"]
-                        for r in reranked_results
-                    ]
-                )
-
-            # ===== GENERATION =====
-            with st.spinner(
-                "Generating answer..."
-            ):
-
-                answer = generate_answer(
-                    enhanced_query,
-                    context
-                )
-
-            # ===== SAVE CHAT HISTORY =====
-            st.session_state.chat_history.append({
-                "question": query,
-                "answer": answer
-            })
-
-            # ===== DISPLAY ANSWER =====
-            st.subheader("Answer")
-
-            st.write(answer)
-
-        except Exception as e:
-
-            st.error(f"QA Error: {e}")
-
-
-# ===== CONVERSATION HISTORY =====
-if len(st.session_state.chat_history) > 0:
-
-    st.subheader("Conversation History")
-
-    for chat in reversed(
-        st.session_state.chat_history
-    ):
-
-        st.markdown(
-            f"**You:** {chat['question']}"
+        st.info(
+            "Please index a repository first."
         )
 
-        st.markdown(
-            f"**Assistant:** {chat['answer']}"
+
+# =========================================================
+# RIGHT SECTION
+# =========================================================
+with right_col:
+
+    # =====================================================
+    # FEATURES
+    # =====================================================
+    st.markdown(
+        "<div class='custom-card'>",
+        unsafe_allow_html=True
+    )
+
+    st.subheader("⚡ Core Features")
+
+    st.markdown(
+        """
+        ✅ AST-aware chunking  
+        ✅ Hybrid retrieval (FAISS + BM25)  
+        ✅ Repository metadata analysis  
+        ✅ Knowledge-base troubleshooting  
+        ✅ GitHub repository ingestion  
+        ✅ LLM-powered repository Q&A  
+        """
+    )
+
+    st.markdown(
+        "</div>",
+        unsafe_allow_html=True
+    )
+
+    # =====================================================
+    # STATS
+    # =====================================================
+    st.markdown(
+        "<div class='custom-card'>",
+        unsafe_allow_html=True
+    )
+
+    st.subheader("📊 Repository Stats")
+
+    if st.session_state.indexed:
+
+        st.metric(
+            "Documents",
+            st.session_state.docs_count
         )
 
-        st.markdown("---")
+        st.metric(
+            "Chunks",
+            st.session_state.chunks_count
+        )
+
+    else:
+
+        st.write(
+            "No repository indexed yet."
+        )
+
+    st.markdown(
+        "</div>",
+        unsafe_allow_html=True
+    )

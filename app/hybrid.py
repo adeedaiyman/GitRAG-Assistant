@@ -21,10 +21,21 @@ def hybrid_search(query, top_k=10):
         chunks = pickle.load(f)
 
     # ===== TOKENIZE CHUNKS =====
-    tokenized_chunks = [
-        chunk["content"].split()
-        for chunk in chunks
-    ]
+    tokenized_chunks = []
+
+    valid_chunks = []
+
+    for chunk in chunks:
+
+        content = chunk.get("content", "")
+
+        if content and content.strip():
+
+            tokenized_chunks.append(
+                content.split()
+            )
+
+            valid_chunks.append(chunk)
 
     # ===== BM25 SEARCH =====
     bm25 = BM25Okapi(tokenized_chunks)
@@ -36,7 +47,7 @@ def hybrid_search(query, top_k=10):
     )
 
     bm25_results = sorted(
-        zip(chunks, bm25_scores),
+        zip(valid_chunks, bm25_scores),
         key=lambda x: x[1],
         reverse=True
     )[:top_k]
@@ -55,20 +66,20 @@ def hybrid_search(query, top_k=10):
     # ===== PRIORITY CHUNKS =====
     priority_chunks = []
 
-    for chunk in chunks:
+    for chunk in valid_chunks:
+
+        chunk_type = chunk.get("type", "")
 
         source = chunk.get(
             "source",
             ""
         ).lower()
 
-        chunk_type = chunk.get(
-            "type",
-            ""
-        )
-
-        # ===== REPOSITORY SUMMARY =====
-        if chunk_type == "repo_summary":
+        # ===== PRIORITIZE METADATA =====
+        if (
+            chunk_type == "repo_summary"
+            or chunk_type == "knowledge_base"
+        ):
 
             priority_chunks.append(chunk)
 
@@ -96,7 +107,10 @@ def hybrid_search(query, top_k=10):
 
     for chunk in combined:
 
-        content = chunk["content"]
+        content = chunk.get(
+            "content",
+            ""
+        )
 
         if content not in seen:
 

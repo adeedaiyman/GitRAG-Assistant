@@ -1,116 +1,123 @@
 import os
+from collections import Counter
 
 
 def analyze_repository(documents):
 
-    frameworks = set()
-    databases = set()
-    deployment = set()
-    auth = set()
-    frontend = set()
-    ai_ml = set()
+    total_files = len(documents)
 
-    routes = []
+    file_names = []
+    extensions = []
+
+    technologies = set()
+
+    requirements_found = False
+    package_json_found = False
+    dockerfile_found = False
+    readme_found = False
 
     for doc in documents:
 
+        path = doc["path"]
+
+        filename = os.path.basename(path)
+
+        file_names.append(filename)
+
+        extension = os.path.splitext(filename)[1]
+
+        if extension:
+            extensions.append(extension)
+
+        lower_path = path.lower()
+
+        # ===== IMPORTANT FILES =====
+        if "requirements.txt" in lower_path:
+            requirements_found = True
+
+        if "package.json" in lower_path:
+            package_json_found = True
+
+        if "dockerfile" in lower_path:
+            dockerfile_found = True
+
+        if "readme.md" in lower_path:
+            readme_found = True
+
+        # ===== DETECT TECHNOLOGIES =====
         content = doc["content"].lower()
 
-        # ===== BACKEND =====
+        if "streamlit" in content:
+            technologies.add("Streamlit")
+
         if "fastapi" in content:
-            frameworks.add("FastAPI")
+            technologies.add("FastAPI")
 
         if "flask" in content:
-            frameworks.add("Flask")
+            technologies.add("Flask")
 
-        if "express" in content:
-            frameworks.add("Express.js")
+        if "pandas" in content:
+            technologies.add("Pandas")
 
-        if "django" in content:
-            frameworks.add("Django")
+        if "numpy" in content:
+            technologies.add("NumPy")
 
-        # ===== FRONTEND =====
-        if "react" in content:
-            frontend.add("React")
+        if "tensorflow" in content:
+            technologies.add("TensorFlow")
 
-        if "next" in content:
-            frontend.add("Next.js")
-
-        if "vue" in content:
-            frontend.add("Vue")
-
-        # ===== DATABASE =====
-        if "mongodb" in content or "mongoose" in content:
-            databases.add("MongoDB")
-
-        if "postgresql" in content or "psycopg2" in content:
-            databases.add("PostgreSQL")
-
-        if "sqlite" in content:
-            databases.add("SQLite")
-
-        # ===== AUTH =====
-        if "jwt" in content:
-            auth.add("JWT Authentication")
-
-        if "oauth" in content:
-            auth.add("OAuth")
-
-        # ===== DEPLOYMENT =====
-        if "docker" in content:
-            deployment.add("Docker")
-
-        if "kubernetes" in content:
-            deployment.add("Kubernetes")
-
-        # ===== AI/ML =====
         if "torch" in content:
-            ai_ml.add("PyTorch")
+            technologies.add("PyTorch")
 
-        if "sklearn" in content:
-            ai_ml.add("Scikit-learn")
+    # ===== FILE TYPE COUNTS =====
+    extension_counts = Counter(extensions)
 
-        if "transformers" in content:
-            ai_ml.add("Transformers")
-
-        # ===== ROUTES =====
-        lines = content.split("\n")
-
-        for line in lines:
-
-            if (
-                "@app." in line
-                or "router." in line
-                or "app.get(" in line
-                or "app.post(" in line
-            ):
-
-                routes.append(line.strip())
-
+    # ===== BUILD SUMMARY =====
     summary = f"""
-Repository Analysis:
+Repository Analysis Summary
 
-Frameworks:
-{', '.join(frameworks) if frameworks else 'Unknown'}
+Total Files: {total_files}
 
-Frontend:
-{', '.join(frontend) if frontend else 'Unknown'}
-
-Databases:
-{', '.join(databases) if databases else 'Unknown'}
-
-Authentication:
-{', '.join(auth) if auth else 'Unknown'}
-
-Deployment:
-{', '.join(deployment) if deployment else 'Unknown'}
-
-AI/ML:
-{', '.join(ai_ml) if ai_ml else 'Unknown'}
-
-Detected Routes:
-{chr(10).join(routes[:20])}
+Repository File Inventory:
 """
+
+    for file in file_names:
+        summary += f"- {file}\n"
+
+    summary += "\nFile Type Distribution:\n"
+
+    for ext, count in extension_counts.items():
+        summary += f"- {ext}: {count} files\n"
+
+    # ===== IMPORTANT FILES =====
+    summary += "\nImportant Repository Metadata:\n"
+
+    if requirements_found:
+        summary += "- requirements.txt found\n"
+    else:
+        summary += "- No requirements.txt found\n"
+
+    if package_json_found:
+        summary += "- package.json found\n"
+    else:
+        summary += "- No package.json found\n"
+
+    if dockerfile_found:
+        summary += "- Dockerfile found\n"
+    else:
+        summary += "- No Dockerfile found\n"
+
+    if readme_found:
+        summary += "- README.md found\n"
+    else:
+        summary += "- No README.md found\n"
+
+    # ===== TECHNOLOGIES =====
+    if technologies:
+
+        summary += "\nDetected Technologies:\n"
+
+        for tech in technologies:
+            summary += f"- {tech}\n"
 
     return {
         "type": "repo_summary",

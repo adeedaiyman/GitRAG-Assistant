@@ -1,8 +1,14 @@
+import streamlit as st
 from sentence_transformers import CrossEncoder
 
-reranker = CrossEncoder(
-    "cross-encoder/ms-marco-MiniLM-L-6-v2"
-)
+@st.cache_resource
+def load_reranker():
+
+    return CrossEncoder(
+        "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    )
+
+reranker = load_reranker()
 
 
 def rerank(query, retrieved_chunks, top_k=3):

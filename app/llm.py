@@ -3,24 +3,20 @@ import requests
 
 def generate_answer(query, context):
     prompt = f"""
-    You are an expert repository assistant.
+    You are an AI repository analysis assistant.
 
-    Use:
-    1. conversation history
-    2. repository summary
-    3. retrieved code context
-
-    to answer accurately.
-
-    If answer is not found in context,
-    say:
-    "I could not determine this from the repository."
-
-    CONTEXT:
-    {context}
+    IMPORTANT:
+    - Use repository metadata carefully.
+    - If repository structure is available, use it directly.
+    - Do NOT rely only on README files.
+    - Use actual repository file inventory whenever possible.
+    - Never hallucinate missing files.
 
     QUESTION:
     {query}
+
+    CONTEXT:
+    {context}
 
     ANSWER:
     """
